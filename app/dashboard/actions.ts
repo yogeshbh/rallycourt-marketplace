@@ -1,4 +1,4 @@
 'use server';
-import {redirect} from 'next/navigation'; import {serverSupabase} from '@/lib/supabase';
+import {redirect} from 'next/navigation'; import {serverSupabase} from '@/lib/supabase/server';
 export async function signOut(){const supabase=await serverSupabase();await supabase.auth.signOut();redirect('/');}
 export async function createTournament(form:FormData){const supabase=await serverSupabase();const {data:{user}}=await supabase.auth.getUser();if(!user)redirect('/login');const title=String(form.get('title')||'').trim();const city=String(form.get('city')||'').trim();const slug=title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'')+'-'+Math.random().toString(36).slice(2,6);const {error}=await supabase.from('tournaments').insert({organizer_id:user.id,title,slug,city,venue:String(form.get('venue')||''),description:String(form.get('description')||''),start_date:String(form.get('start_date')||''),end_date:String(form.get('end_date')||''),visibility:form.get('visibility')||'draft',status:'upcoming'});if(error)throw new Error(error.message);redirect('/dashboard');}

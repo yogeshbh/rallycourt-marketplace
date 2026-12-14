@@ -1,5 +1,5 @@
 'use server';
-import {revalidatePath} from 'next/cache'; import {redirect} from 'next/navigation'; import {serverSupabase} from '@/lib/supabase';
+import {revalidatePath} from 'next/cache'; import {redirect} from 'next/navigation'; import {serverSupabase} from '@/lib/supabase/server';
 async function admin(){const s=await serverSupabase();const {data:{user}}=await s.auth.getUser();if(!user)redirect('/login');return {s,user};}
 export async function addCategory(f:FormData){const {s}=await admin();const tid=String(f.get('tournament_id'));const {error}=await s.from('categories').insert({tournament_id:tid,name:String(f.get('name')),format:String(f.get('format')),match_format:String(f.get('match_format'))});if(error)throw new Error(error.message);revalidatePath(`/dashboard/tournaments/${tid}`);}
 export async function deleteCategory(f:FormData){const {s}=await admin();const id=String(f.get('category_id'));const {data}=await s.from('categories').select('tournament_id').eq('id',id).single();const {error}=await s.from('categories').delete().eq('id',id);if(error)throw new Error(error.message);if(data)revalidatePath(`/dashboard/tournaments/${data.tournament_id}`);}
