@@ -1,0 +1,6 @@
+import './globals.css';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Trophy, Menu, ArrowUpRight } from 'lucide-react';
+export const metadata: Metadata = { title: 'RallyCourt | Badminton Tournament Marketplace', description: 'Discover badminton tournaments, follow fixtures and manage competitions.' };
+export default function RootLayout({children}:{children:React.ReactNode}) { return <html lang="en"><body><header className="topbar"><Link className="brand" href="/"><span className="brandmark"><Trophy size={20}/></span><span>RALLY<span className="green">COURT</span></span></Link><nav><Link href="/">Explore</Link><Link href="/dashboard">Organizer dashboard</Link></nav><div className="top-actions"><Link className="text-link" href="/login">Log in</Link><Link className="btn btn-dark btn-small" href="/signup">Host a tournament <ArrowUpRight size={15}/></Link></div><button className="mobile-menu" aria-label="Menu"><Menu/></button></header><main>{children}</main><footer><div className="footer-brand"><span className="brandmark"><Trophy size={18}/></span> RALLYCOURT</div><span>One court. Every tournament. All in one place.</span><span>© 2026 RallyCourt</span></footer></body></html> }
