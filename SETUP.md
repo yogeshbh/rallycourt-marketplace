@@ -1,58 +1,72 @@
-# RallyCourt setup and deployment
+# RallyCourt Phase 2 — Setup and upgrade guide
 
-## 1. Create a Supabase project
-Create a project at https://supabase.com/dashboard. In Project Settings → API, copy the Project URL and publishable key (or legacy anon key). Do not use the service-role/secret key in the browser.
+## A. Upgrade an existing Phase 1 project
 
-## 2. Create the database
-Open Supabase → SQL Editor. Run `supabase/schema.sql` in a new query. This creates profiles, tournaments, tournament admins, categories, entries, entry members, private contact records, matches and game-score tables, plus RLS policies and draw-generation functions.
+1. Make a backup of your Supabase database before changing the schema.
+2. Replace the project source with this Phase 2 project, but keep your existing `.env.local` values:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+3. In Supabase Dashboard → SQL Editor, open and run `supabase/phase2_migration.sql`.
+4. Do **not** rerun `supabase/schema.sql` on your existing project. The migration extends Phase 1 tables and preserves existing tournaments, categories, entries, matches and users.
+5. Run `npm install`, then `npm run dev`.
+6. Test with a non-production tournament first.
 
-After creating an organizer account, you may run `supabase/sample_seed.sql` to add two demo tournaments and sample entries owned by the first registered account. It is optional and inserts new demo records each time it is run, so run it once.
+## B. Fresh installation
 
-## 3. Configure local development
-Copy `.env.example` to `.env.local`:
+1. Create a Supabase project.
+2. Run `supabase/schema.sql`.
+3. Run `supabase/phase2_migration.sql`.
+4. Copy `.env.example` to `.env.local` and set your Supabase project URL and anon/publishable key.
+5. Run `npm install` and `npm run dev`.
+6. Create an organizer account at `/signup` and confirm the email if confirmation is enabled.
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
-```
+## C. Phase 2 workflows
 
-Then run:
+### Match scoring
+- Open Organizer Dashboard → tournament → Phase 2 Tools → Match scoring.
+- Enter scores for the games that were played. Leave unused game fields blank.
+- Each game must be won by 2 points at or above the category target, with 30 as the maximum (30–29 is accepted).
+- The match must be won in the configured best-of-1/3/5 format.
+- Knockout winners are automatically placed into the correct next-round slot.
+- A result can be cleared only if the dependent next-round match has not started.
 
-```bash
-npm install
-npm run dev
-```
+### Standings
+- Round-robin categories show standings in the organizer view and public tournament page.
+- Scoring: 2 points for a match win; 0 for a loss. Tie-breaks: game difference, then point difference, then player/team name.
 
-## 4. Deploy to Vercel
-Push the project to GitHub, import the repository in Vercel, and add the same two environment variables under Project → Settings → Environment Variables. Redeploy after changing environment variables.
+### Edit players and categories
+- Expand a participant row to edit display name, member names, club, seed and status.
+- Expand Edit category settings to change category rules.
+- Singles/doubles type cannot be changed while entries exist.
+- Changing draw format or participant membership after play begins should be avoided. Use a test tournament before changing a live event.
 
-## 5. Organizer workflow
-1. Create an organizer account at `/signup` and confirm the email if Supabase email confirmation is enabled.
-2. Log in at `/login`.
-3. Create a tournament in `/dashboard`.
-4. Open Manage tournament, add categories, add entries and generate a draw.
-5. Publish the tournament (`visibility = public`) to show it in the public directory. For now, the creation form supports choosing draft/public at creation time.
+### CSV import
+- Download the template from the category's CSV import section.
+- Required headers: `display_name,member_one`.
+- Optional headers: `member_two,club,seed,contact`.
+- For doubles, provide both `member_one` and `member_two`; for singles leave `member_two` empty.
+- Maximum upload size is 2 MB. CSV import is blocked once a match is live/completed/walkover.
+- Importing into a category that already has an unstarted draw regenerates that draw; confirm the entries before publishing fixtures.
 
-## Security notes
-- Public users can read published tournament information and public entry names.
-- Only a tournament owner or a user granted membership in `tournament_admins` can manage that tournament's categories, entries and matches.
-- Player contact details belong in `entry_member_private`; do not expose them on public pages.
-- Never put a Supabase service-role key in a `NEXT_PUBLIC_` environment variable or client component.
+### Player registration
+- Set a tournament status to `registration_open` and publish it (`visibility = public`).
+- A player opens the public tournament page and selects Register to play.
+- Registration requires a RallyCourt account and sign-in. Doubles registrations require two player names.
+- The database checks tournament status, deadline, category membership, capacity and duplicate registration.
+- Contact details are stored in `entry_member_private`, not exposed on public tournament pages.
 
-## Current implementation boundaries — read before production use
-This is a Phase 1 marketplace foundation, not yet a complete competition operations suite.
-- Tournament discovery, organizer signup/login, tournament creation, category creation, entry creation and draw RPCs are scaffolded.
-- The marketplace displays a set of sample cards when the database has no published tournaments. Optional SQL demo seed inserts actual database sample records.
-- The manager currently supports adding categories and entries and generating knockout/round-robin draws. Full edit/delete player/team UI, CSV import, invitation/registration workflow, group-stage generation, court scheduling, live scoring UI, score validation (21-point badminton rules), walkover handling and automatic downstream winner propagation still need implementation before live event use.
-- The current add-entry action warns before changing a category draw and blocks automatic regeneration if a match is already live or completed. Do not use it as a substitute for walkover processing once play has started.
-- The draw SQL creates first-round BYEs for knockout categories and creates later-round placeholders. A production-ready seeded bracket should additionally balance seed positions across bracket halves/quarters and propagate automatic BYE winners into later rounds; validate and extend before running a live tournament.
-- `generate_round_robin_draw` creates round-robin fixtures; standings calculation and tiebreak rules are not yet implemented.
-- Tournament team membership invitations should be granted only by the tournament owner. RLS policies are the security boundary; never rely on hiding buttons in the UI.
+### Admin invitations
+- Only the tournament owner can create/revoke invitations and remove administrators.
+- Choose Admin (manage setup and scores) or Scorer (score matches only).
+- Share the generated `/invite/<token>` link with the invited person. They must sign in using the exact invited email address.
+- Invitation links expire after 7 days and can be revoked by the owner.
+- The current workflow generates a secure shareable link; it does not send an email automatically. Share it through your preferred email or messaging service.
 
-## Production checklist
-- Add server-side score validation and a transactional `record_match_result` RPC.
-- Implement secure admin invitation/role management.
-- Add organizer profile editing, tournament edit/delete, banner storage and public filters/search.
-- Implement complete CRUD and audit logging for players and teams.
-- Add draw preview + confirmation and immutable published-draw snapshots.
-- Test RLS with two separate organizer accounts before launch.
+## D. Security and production notes
+
+- Keep the Supabase service-role key out of browser code and out of `NEXT_PUBLIC_` variables. This application does not require a service-role key for Phase 2 workflows.
+- RLS separates owner/admin setup permissions from scorer permissions. Do not remove or disable the supplied RLS policies.
+- Test owner, admin, scorer, player and anonymous visitor access with separate accounts before a live event.
+- CSV import is designed for small event rosters (2 MB limit). For large events, use a queued/import job with an audit log.
+- Round-robin tie-break rules are explicitly 2 points per win, game difference, point difference, then name. Adjust the rules if your federation/organizer uses a different competition policy.
+- This is a Phase 2 feature implementation. Before production tournament use, perform a full end-to-end test of scoring corrections, withdrawals, RLS, capacity limits, and invitation revocation on a staging Supabase project.

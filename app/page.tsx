@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { MapPin, CalendarDays, Search, ArrowUpRight, Trophy, Radio, Users, Filter } from 'lucide-react';
-import { serverSupabase } from '@/lib/supabase';
+import { serverSupabase } from '@/lib/supabase/server';
 
 const demo = [
  {id:'demo-1',slug:'pune-open-2026',title:'Pune Open Badminton Championship',city:'Pune, Maharashtra',venue:'Balewadi Sports Complex',start_date:'2026-12-20',end_date:'2026-12-22',status:'registration_open',entry_fee:500,organizer:'Pune Shuttle Club',categories:8,banner:'court-one'},
